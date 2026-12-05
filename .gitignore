@@ -1,0 +1,39 @@
+# === 环境变量与密钥（严禁提交） ===
+.env
+.env.*
+!.env.example
+secrets/
+!secrets/.env.example
+!secrets/README.md
+
+# === AI 临时草稿与审阅过程文件 ===
+.agent-tmp/
+*.tmp
+*.bak
+
+# === 业务数据与本地缓存（与源码分离） ===
+data/
+logs/
+*.log
+*.sqlite
+*.sqlite3
+*.db
+
+# === 常见语言构建产物与依赖 ===
+node_modules/
+dist/
+build/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# === 系统与 IDE 杂项 ===
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

@@ -1,0 +1,50 @@
+{
+  "season_id": "pilot-30s",
+  "series_title": "零点修表铺 · 逆流五镜",
+  "track": "urban-mystery",
+  "protagonist": {
+    "character_id": "lin-xi",
+    "name_zh": "林汐",
+    "name_en": "Lin Xi",
+    "age": 23,
+    "outfit": "橄榄炭黑黄铜扣机能风衣 + 奶油米白高领针织 + 深棕半指修表皮手套",
+    "appearance_note_zh": "23岁东亚年轻女性，体态修长利落，标准日系青年映画比例。齐肩午夜靛黑碎发束低半丸子头，解剖学左侧别一枚复古黄铜齿轮发簪，眼神锐利呈银灰色。",
+    "occupation_zh": "雨夜老街旧钟表铺守夜学徒",
+    "objective_zh": "在零点倒计时归零前，修回卡在 23:59:55 的古铜怀表主齿轮，恢复被冻结的雨夜街区。",
+    "arc_zh": "从察觉雨滴悬停的日常异常，到撬开表盖看见微缩城市真相，最终徒手逆拧主齿轮却意外踏入第二十五小时。",
+    "voice_zh": "普通话青年女声。声线清冽偏稳，发现异常时语速略压低，关键抉择句字字咬实，留出机械齿轮咔哒与雨落的环境空拍。",
+    "gesture_zh": "思考时右手拇指轻摩古铜怀表边棱；操作精密齿轮前先压稳左腕袖口，戴半指皮手套以黄铜镊子单次落点。"
+  },
+  "locked_appearance_en": "23-year-old East Asian woman, shoulder-length midnight-indigo hair tied in a low half-bun with a brass gear hairpin on her left side, sharp silver-gray eyes, weathered olive-charcoal utility trench coat with brass collar clasps over a cream turtleneck sweater, fingerless dark-brown leather watchmaker gloves, dark slim cargo trousers, matte-black lace-up combat boots",
+  "locked_appearance_tokens_en": [
+    "23-year-old East Asian woman",
+    "shoulder-length midnight-indigo hair tied in a low half-bun with a brass gear hairpin on her left side",
+    "sharp silver-gray eyes",
+    "weathered olive-charcoal utility trench coat with brass collar clasps over a cream turtleneck sweater",
+    "fingerless dark-brown leather watchmaker gloves",
+    "dark slim cargo trousers",
+    "matte-black lace-up combat boots"
+  ],
+  "fixed_costume": {
+    "jacket_zh": "橄榄炭黑做旧机能风衣，领口配两枚黄铜按扣，整集闭合不敞开。",
+    "sweater_zh": "奶油米白针织高领毛衣，仅于风衣领口处露出颈部边缘。",
+    "gloves_zh": "深棕做旧半指修表皮手套，露出指尖便于夹持精密齿轮与黄铜镊子。",
+    "hairpin_side_zh": "单枚复古黄铜齿轮发簪固定于解剖学左侧（正面构图见于画面右侧）。",
+    "prop_zh": "氧化古铜机械怀表：镜 1–2 合盖或表盘朝外，镜 3–4 打开后盖显现蓝色微缩城市投影，镜 5 闭合亮起冷金刻度。",
+    "color_reference_hex": {
+      "hair": "#1A2033",
+      "hairpin": "#C89B54",
+      "iris": "#8FA0B2",
+      "coat": "#2C3330",
+      "sweater": "#E8DFCE",
+      "gloves": "#4A3224",
+      "pocket_watch": "#B68342"
+    }
+  },
+  "continuity": {
+    "cast_zh": "30 秒试播全片仅林汐一位可辨人物与唯一配音角色，避免多人抢戏导致脸部漂移。",
+    "angle_zh": "每条首帧和视频英文提示词均完整保留 locked_appearance_en 锁词，同时严格尊重景别遮挡规律，不强行在手部特写中硬塞全脸。",
+    "lighting_zh": "室外统一为雨夜冷青蓝霓虹主光，室内统一为工作台暖琥珀台灯，镜 3–4 叠加怀表冰蓝微缩投影，形成稳定冷暖对撞。",
+    "prop_zh": "古铜怀表与黄铜镊子在五镜间保持同一金属做旧质感与比例，表盘刻度在镜 1–2 显示 23:59:55，镜 5 越过 00:00:00。"
+  }
+}

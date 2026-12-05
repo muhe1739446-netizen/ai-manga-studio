@@ -1,0 +1,1330 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="review-csrf" content="__REVIEW_CSRF__">
+  <meta name="episode" content="__REVIEW_EPISODE__">
+  <title>漫剧审片台 · 可视化分镜与成片工作台</title>
+  <style nonce="__REVIEW_NONCE__">
+    :root {
+      color-scheme: dark;
+      font-family: "Microsoft YaHei UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      --bg: #0d1015;
+      --bg-elev: #141922;
+      --panel: #19202b;
+      --panel-soft: #1e2633;
+      --frame: #2b3544;
+      --frame-strong: #3c4a5e;
+      --text: #eef2f7;
+      --muted: #98a6b8;
+      --accent: #f4b266;
+      --accent-ink: #1e1305;
+      --good: #63d69b;
+      --bad: #ff8585;
+      --info: #74c0fc;
+      --warn: #ffd166;
+      --radius: 0.7rem;
+      --radius-sm: 0.45rem;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top right, #161f2e 0%, var(--bg) 52%);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    button, textarea, select, input { font: inherit; }
+    button, select, input[type="text"] {
+      color: var(--text);
+      border: 1px solid var(--frame);
+      background: #222b38;
+      padding: 0.5rem 0.85rem;
+      border-radius: var(--radius-sm);
+      transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+    }
+    button { cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; }
+    button:hover:not(:disabled) { border-color: var(--frame-strong); background: #2a3545; }
+    button:disabled { opacity: 0.5; cursor: wait; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    h1, h2, h3, p { margin: 0; }
+    a { color: var(--info); }
+
+    .shell { max-width: 104rem; padding: 0 clamp(1rem, 3.2vw, 2.75rem); margin: 0 auto; }
+
+    /* Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      border-bottom: 1px solid var(--frame);
+      background: rgba(16, 21, 29, 0.94);
+      backdrop-filter: blur(10px);
+    }
+    header .shell {
+      padding-block: 1rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+    .brand-group { min-width: 0; }
+    .brand-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.65rem; }
+    h1 { font-size: clamp(1.25rem, 2.5vw, 1.65rem); letter-spacing: 0.02em; }
+    .ep-pill {
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 0.82rem;
+      padding: 0.18rem 0.55rem;
+      border-radius: 999px;
+      background: rgba(244, 178, 102, 0.14);
+      border: 1px solid rgba(244, 178, 102, 0.38);
+      color: var(--accent);
+    }
+    .subtitle-meta { color: var(--muted); font-size: 0.88rem; margin-top: 0.2rem; }
+    .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+    .nav-tabs { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .nav-tab {
+      background: transparent;
+      border-color: var(--frame);
+      color: var(--muted);
+      font-size: 0.86rem;
+      padding: 0.42rem 0.78rem;
+    }
+    .nav-tab.active {
+      background: rgba(116, 192, 252, 0.14);
+      border-color: rgba(116, 192, 252, 0.5);
+      color: var(--text);
+      font-weight: 600;
+    }
+    #render {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: transparent;
+      font-weight: 700;
+    }
+    #render:hover:not(:disabled) { background: #ffc47d; }
+
+    /* Feedback banner */
+    #feedback {
+      margin: 1rem 0 0;
+      padding: 0.65rem 0.95rem;
+      border-radius: var(--radius-sm);
+      background: rgba(116, 192, 252, 0.11);
+      border: 1px solid rgba(116, 192, 252, 0.3);
+      color: var(--text);
+      overflow-wrap: anywhere;
+    }
+    #feedback:empty { display: none; }
+    #feedback.error {
+      background: rgba(255, 133, 133, 0.13);
+      border-color: rgba(255, 133, 133, 0.45);
+      color: var(--bad);
+    }
+
+    main.shell { padding-bottom: 3.5rem; }
+    .panel {
+      margin-top: 1.25rem;
+      background: var(--panel);
+      border: 1px solid var(--frame);
+      border-radius: var(--radius);
+      padding: 1.1rem 1.2rem;
+    }
+    .panel-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 0.9rem;
+    }
+    .panel-title { font-size: 1.02rem; font-weight: 700; letter-spacing: 0.01em; }
+    .quiet { color: var(--muted); font-size: 0.86rem; }
+
+    /* Progress & Dry-Run Dashboard */
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+      gap: 0.85rem;
+    }
+    .kpi {
+      background: var(--bg-elev);
+      border: 1px solid var(--frame);
+      border-radius: var(--radius-sm);
+      padding: 0.78rem 0.9rem;
+    }
+    .kpi-label { font-size: 0.8rem; color: var(--muted); }
+    .kpi-value {
+      margin-top: 0.22rem;
+      font-size: 1.32rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    .kpi-sub { margin-top: 0.18rem; font-size: 0.79rem; color: var(--muted); }
+    .kpi-good { color: var(--good); }
+    .kpi-bad { color: var(--bad); }
+    .kpi-accent { color: var(--accent); }
+    .kpi-info { color: var(--info); }
+
+    .progress-wrap {
+      margin-top: 0.95rem;
+      display: grid;
+      gap: 0.45rem;
+    }
+    .progress-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+    progress {
+      width: 100%;
+      height: 0.6rem;
+      border: none;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #10151d;
+      accent-color: var(--good);
+    }
+    progress::-webkit-progress-bar { background: #10151d; border-radius: 999px; }
+    progress::-webkit-progress-value { background: linear-gradient(90deg, var(--accent), var(--good)); border-radius: 999px; }
+
+    .story-arcs {
+      margin-top: 0.9rem;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+      gap: 0.7rem;
+    }
+    .arc-chip {
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid var(--frame);
+      border-radius: var(--radius-sm);
+      padding: 0.65rem 0.8rem;
+      font-size: 0.84rem;
+    }
+    .arc-chip b { display: block; font-size: 0.78rem; color: var(--accent); margin-bottom: 0.2rem; }
+
+    /* Render Result Box */
+    #result {
+      margin-top: 1rem;
+      padding: 0.95rem 1.1rem;
+      background: rgba(99, 214, 155, 0.09);
+      border: 1px solid rgba(99, 214, 155, 0.4);
+      border-radius: var(--radius-sm);
+    }
+    #result p { margin-top: 0.35rem; font-size: 0.85rem; overflow-wrap: anywhere; color: var(--muted); }
+
+    /* Character Cards */
+    .char-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+      gap: 1rem;
+    }
+    .char-card {
+      background: var(--bg-elev);
+      border: 1px solid var(--frame);
+      border-radius: var(--radius-sm);
+      padding: 0.95rem;
+      display: grid;
+      gap: 0.75rem;
+    }
+    .char-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+    .char-name { font-size: 1.05rem; font-weight: 700; }
+    .chip-list { display: flex; flex-wrap: wrap; gap: 0.38rem; }
+    .chip {
+      font-size: 0.77rem;
+      padding: 0.2rem 0.52rem;
+      border-radius: 999px;
+      background: var(--panel-soft);
+      border: 1px solid var(--frame);
+      color: var(--text);
+    }
+    .swatch-row { display: flex; flex-wrap: wrap; gap: 0.55rem; align-items: center; }
+    .swatch {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.22rem 0.52rem;
+      border-radius: 999px;
+      background: var(--panel);
+      border: 1px solid var(--frame);
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+    .swatch svg { width: 14px; height: 14px; flex: none; }
+    .ref-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(6.2rem, 1fr));
+      gap: 0.55rem;
+    }
+    .ref-thumb {
+      margin: 0;
+      background: #0a0c10;
+      border: 1px solid var(--frame);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+    }
+    .ref-thumb img { display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover; cursor: zoom-in; }
+    .ref-thumb figcaption {
+      font-size: 0.72rem;
+      color: var(--muted);
+      padding: 0.25rem 0.4rem;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .prompt-box {
+      background: #0d1117;
+      border: 1px solid var(--frame);
+      border-radius: var(--radius-sm);
+      padding: 0.6rem 0.75rem;
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 0.78rem;
+      color: #d6e1ee;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      max-height: 10rem;
+      overflow-y: auto;
+    }
+
+    /* Comparison Theater */
+    .compare-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.55rem;
+      margin-bottom: 0.85rem;
+    }
+    .compare-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+    }
+    .compare-grid.single { grid-template-columns: minmax(0, 1fr); }
+    @media (max-width: 900px) {
+      .compare-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+    .theater-slot {
+      background: var(--bg-elev);
+      border: 1px solid var(--frame);
+      border-radius: var(--radius-sm);
+      padding: 0.8rem;
+      display: grid;
+      gap: 0.6rem;
+    }
+    .theater-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+    .theater-bar select { max-width: 100%; flex: 1 1 13rem; font-size: 0.84rem; }
+    .theater-stage {
+      aspect-ratio: 16 / 9;
+      background: #07090c;
+      border-radius: 0.38rem;
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+    }
+    .theater-stage video, .theater-stage img { width: 100%; height: 100%; object-fit: contain; }
+
+    /* Storyboard Shot Filter & Cards */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      margin-bottom: 0.9rem;
+    }
+    .filter-pills { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .filter-pill { font-size: 0.83rem; padding: 0.38rem 0.72rem; background: var(--bg-elev); }
+    .filter-pill.active {
+      border-color: var(--accent);
+      background: rgba(244, 178, 102, 0.14);
+      color: var(--accent);
+      font-weight: 650;
+    }
+
+    #cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+      gap: 1.1rem;
+    }
+    .card {
+      min-width: 0;
+      background: var(--bg-elev);
+      border: 1px solid var(--frame);
+      border-radius: var(--radius);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .card[hidden] { display: none; }
+    .card[data-status="rework"] { border-color: #a94e4e; }
+    .card[data-status="approved"] { border-color: #2f6c51; }
+    .card-top, .card-body { padding: 0.95rem; }
+    .card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.7rem;
+      border-bottom: 1px solid rgba(43, 53, 68, 0.7);
+    }
+    .shot-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
+    .card h2 { font-size: 1.02rem; }
+    .timing { display: block; margin-top: 0.22rem; font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .badges { display: flex; flex-wrap: wrap; gap: 0.35rem; justify-content: flex-end; }
+    .badge {
+      font-size: 0.76rem;
+      font-weight: 650;
+      padding: 0.18rem 0.52rem;
+      border-radius: 999px;
+      border: 1px solid var(--frame);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .badge.approved { color: var(--good); border-color: rgba(99, 214, 155, 0.45); background: rgba(99, 214, 155, 0.1); }
+    .badge.rework { color: var(--bad); border-color: rgba(255, 133, 133, 0.48); background: rgba(255, 133, 133, 0.1); }
+    .badge.cached { color: var(--info); border-color: rgba(116, 192, 252, 0.4); background: rgba(116, 192, 252, 0.1); }
+    .badge.fallback { color: var(--warn); border-color: rgba(255, 209, 102, 0.45); background: rgba(255, 209, 102, 0.1); }
+
+    .preview {
+      aspect-ratio: 16 / 9;
+      background: #080a0d;
+      display: grid;
+      place-items: center;
+      position: relative;
+    }
+    .preview video, .preview img { width: 100%; height: 100%; object-fit: contain; }
+    .card-body { display: grid; gap: 0.65rem; flex: 1; }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.55rem; }
+    .version { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.85rem; color: var(--muted); }
+    .version select { padding: 0.32rem 0.6rem; font-size: 0.84rem; }
+    .frame-detail img { display: block; width: 100%; max-height: 12rem; object-fit: contain; margin-top: 0.45rem; border-radius: 0.35rem; }
+    .meta-strip { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+    .meta-tag {
+      font-size: 0.75rem;
+      padding: 0.15rem 0.48rem;
+      border-radius: 0.3rem;
+      background: var(--panel);
+      border: 1px solid var(--frame);
+      color: var(--muted);
+    }
+    .narrative-box {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(43, 53, 68, 0.7);
+      border-radius: var(--radius-sm);
+      padding: 0.55rem 0.7rem;
+      font-size: 0.84rem;
+      display: grid;
+      gap: 0.25rem;
+    }
+    .line { line-height: 1.48; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .label { display: block; color: var(--muted); font-size: 0.8rem; margin-bottom: 0.25rem; }
+    audio { display: block; width: 100%; height: 2.35rem; }
+
+    details.prompt-drawer {
+      background: #11161f;
+      border: 1px solid var(--frame);
+      border-radius: var(--radius-sm);
+      padding: 0.5rem 0.7rem;
+    }
+    details.prompt-drawer summary {
+      cursor: pointer;
+      font-size: 0.84rem;
+      color: var(--info);
+      font-weight: 600;
+      user-select: none;
+    }
+    .prompt-section { margin-top: 0.55rem; display: grid; gap: 0.3rem; }
+    .prompt-section-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font-size: 0.78rem; color: var(--muted); }
+    .mini-btn { padding: 0.22rem 0.55rem; font-size: 0.76rem; }
+
+    textarea {
+      display: block;
+      width: 100%;
+      min-height: 3.6rem;
+      resize: vertical;
+      padding: 0.52rem 0.65rem;
+      border: 1px solid var(--frame);
+      border-radius: var(--radius-sm);
+      background: #0d1117;
+      color: var(--text);
+      font-size: 0.88rem;
+    }
+    .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .approve { color: var(--good); border-color: rgba(99, 214, 155, 0.35); }
+    .rework-action { color: var(--bad); border-color: rgba(255, 133, 133, 0.35); }
+    .regen-open { color: var(--accent); border-color: rgba(244, 178, 102, 0.4); margin-left: auto; }
+
+    /* Single-shot Regenerate Drawer */
+    .regen-panel {
+      background: #101620;
+      border: 1px solid rgba(244, 178, 102, 0.45);
+      border-radius: var(--radius-sm);
+      padding: 0.75rem;
+      display: grid;
+      gap: 0.55rem;
+    }
+    .regen-panel[hidden] { display: none; }
+    .regen-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; font-size: 0.84rem; }
+    .regen-row label { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--muted); }
+    .regen-submit { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 700; }
+
+    /* Lightbox Dialog */
+    dialog {
+      max-width: min(94vw, 68rem);
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--frame-strong);
+      border-radius: var(--radius);
+      padding: 1rem;
+    }
+    dialog::backdrop { background: rgba(5, 8, 12, 0.78); }
+    dialog img { display: block; max-width: 100%; max-height: 75vh; margin: 0.7rem auto 0; border-radius: 0.4rem; }
+    .dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+
+    .section-block[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="shell">
+      <div class="brand-group">
+        <div class="brand-row">
+          <h1>漫剧审片台</h1>
+          <span class="ep-pill" id="episode"></span>
+        </div>
+        <p class="subtitle-meta" id="episode-title">正在读取分集工作台…</p>
+      </div>
+      <div class="header-actions">
+        <nav class="nav-tabs" aria-label="工作台分区">
+          <button class="nav-tab active" data-view="all" type="button">全景工作台</button>
+          <button class="nav-tab" data-view="characters" type="button">角色卡</button>
+          <button class="nav-tab" data-view="shots" type="button">分镜审片</button>
+          <button class="nav-tab" data-view="compare" type="button">成片对比</button>
+        </nav>
+        <button id="refresh" type="button">刷新状态</button>
+        <button id="render" type="button" disabled>按当前版本渲染 MP4 和剪映草稿</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <p id="feedback" role="status" aria-live="polite">正在读取分集…</p>
+    <section id="result" aria-label="渲染结果" hidden></section>
+
+    <!-- 1. 进度与成本预估面板 -->
+    <section class="panel section-block" id="dashboard-section" aria-label="进度与成本面板">
+      <div class="panel-head">
+        <h2 class="panel-title">制片进度与 Dry-Run 成本面板</h2>
+        <span class="quiet" id="runtime-badges"></span>
+      </div>
+      <div class="dashboard-grid" id="stats"></div>
+      <div class="progress-wrap">
+        <div class="progress-row">
+          <span id="approval-label">审片通过进度</span>
+          <span id="asset-label">素材就绪度</span>
+        </div>
+        <progress id="approval-progress" value="0" max="100"></progress>
+      </div>
+      <div class="story-arcs" id="story-arcs" hidden></div>
+    </section>
+
+    <!-- 2. 角色卡与外观一致性面板 -->
+    <section class="panel section-block" id="characters-section" aria-label="角色卡与一致性规范">
+      <div class="panel-head">
+        <h2 class="panel-title">角色卡与外观一致性锁</h2>
+        <span class="quiet" id="char-summary">核对全集主角服装、色卡与五视图参考卡</span>
+      </div>
+      <div class="char-grid" id="characters"></div>
+    </section>
+
+    <!-- 3. 成片播放与 A/B 对比面板 -->
+    <section class="panel section-block" id="compare-section" aria-label="成片播放对比">
+      <div class="panel-head">
+        <h2 class="panel-title">成片播放与 A/B 审片对比</h2>
+        <div class="compare-controls">
+          <button id="sync-play" type="button">同步播放</button>
+          <button id="sync-pause" type="button">同步暂停</button>
+          <button id="sync-reset" type="button">归零对齐</button>
+          <button id="toggle-layout" type="button">切换单屏 / 双屏对比</button>
+        </div>
+      </div>
+      <div class="compare-grid" id="compare-grid">
+        <div class="theater-slot">
+          <div class="theater-bar">
+            <strong>画面 A（最新成片）</strong>
+            <select id="slot-a-select" aria-label="选择画面 A 媒体"></select>
+          </div>
+          <div class="theater-stage" id="slot-a-stage">
+            <p class="quiet">尚未渲染成片，点击右上角按钮即可生成并对比播放。</p>
+          </div>
+          <p class="quiet" id="slot-a-meta"></p>
+        </div>
+        <div class="theater-slot" id="slot-b-wrap">
+          <div class="theater-bar">
+            <strong>画面 B（历史成片 / 单镜对照）</strong>
+            <select id="slot-b-select" aria-label="选择画面 B 媒体"></select>
+          </div>
+          <div class="theater-stage" id="slot-b-stage">
+            <p class="quiet">可选择历史导出版本或任意分镜进行并排对照。</p>
+          </div>
+          <p class="quiet" id="slot-b-meta"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. 逐镜分镜审片与单镜重生成 -->
+    <section class="panel section-block" id="shots-section" aria-label="分镜逐镜审片">
+      <div class="filter-bar">
+        <div>
+          <h2 class="panel-title">逐镜分镜审片、提示词与单镜重生成</h2>
+          <p class="quiet">每镜独立保留版本历史，支持单镜断点重生成，不重花整集额度。</p>
+        </div>
+        <div class="filter-pills" id="filter-pills">
+          <button class="filter-pill active" data-filter="all" type="button">全部镜头</button>
+          <button class="filter-pill" data-filter="pending" type="button">待审</button>
+          <button class="filter-pill" data-filter="approved" type="button">已通过</button>
+          <button class="filter-pill" data-filter="rework" type="button">待返工</button>
+        </div>
+      </div>
+      <div id="cards"></div>
+    </section>
+  </main>
+
+  <dialog id="lightbox" aria-label="参考卡大图预览">
+    <div class="dialog-head">
+      <strong id="lightbox-title">角色参考卡</strong>
+      <button id="lightbox-close" type="button">关闭</button>
+    </div>
+    <img id="lightbox-img" alt="参考卡放大图">
+  </dialog>
+
+  <template id="shot">
+    <article class="card">
+      <div class="card-top">
+        <div>
+          <div class="shot-title-row">
+            <h2></h2>
+            <span class="meta-tag shot-size-tag" hidden></span>
+            <span class="meta-tag camera-tag" hidden></span>
+          </div>
+          <span class="timing"></span>
+        </div>
+        <div class="badges">
+          <span class="badge ckpt-badge" hidden></span>
+          <span class="badge status-badge"></span>
+        </div>
+      </div>
+      <div class="preview"></div>
+      <div class="card-body">
+        <div class="toolbar">
+          <label class="version">镜头版本 <select class="version-select"></select></label>
+          <details class="frame-detail" hidden><summary>查看首帧原图</summary></details>
+        </div>
+        <div class="narrative-box">
+          <div><span class="label">字幕 / 对白</span><p class="line subtitle"></p><p class="line quiet dialogue" hidden></p></div>
+          <p class="quiet scene-text" hidden></p>
+          <p class="quiet visual-text" hidden></p>
+          <p class="quiet continuity-text" hidden></p>
+        </div>
+        <div>
+          <span class="label">配音试听</span>
+          <div class="listen"></div>
+        </div>
+        <details class="prompt-drawer" hidden>
+          <summary>分镜提示词（首帧 Prompt / 视频 Prompt）</summary>
+          <div class="prompt-section image-prompt-wrap" hidden>
+            <div class="prompt-section-head">
+              <span>首帧提示词（image_prompt）</span>
+              <button class="mini-btn copy-image-prompt" type="button">复制首帧词</button>
+            </div>
+            <div class="prompt-box image-prompt-text"></div>
+          </div>
+          <div class="prompt-section video-prompt-wrap" hidden>
+            <div class="prompt-section-head">
+              <span>视频动态提示词（video_prompt）</span>
+              <button class="mini-btn copy-video-prompt" type="button">复制视频词</button>
+            </div>
+            <div class="prompt-box video-prompt-text"></div>
+          </div>
+        </details>
+        <label><span class="label">修改意见</span><textarea class="note-input" maxlength="1000" placeholder="写清楚要修改的画面、角色一致性、台词或节奏"></textarea></label>
+        <div class="actions">
+          <button class="approve" type="button">通过</button>
+          <button class="rework-action" type="button">标红返工</button>
+          <button class="regen-open" type="button">单镜重生成</button>
+        </div>
+        <div class="regen-panel" hidden>
+          <div class="regen-row">
+            <strong>单镜重生成（自动创建新版本，保留旧版）</strong>
+          </div>
+          <div class="regen-row">
+            <label>模式
+              <select class="regen-mode">
+                <option value="mock">离线 Mock 重生成（免费）</option>
+                <option value="live">真实 API 重生成（需环境变量 Key）</option>
+              </select>
+            </label>
+            <label><input class="regen-audio" type="checkbox"> 同步重生成本镜配音</label>
+          </div>
+          <label><span class="label">可选：覆盖首帧提示词（留空沿用当前）</span><textarea class="regen-prompt" maxlength="4000" placeholder="留空则沿用当前镜头提示词"></textarea></label>
+          <div class="actions">
+            <button class="regen-submit" type="button">确认重生成本镜</button>
+            <button class="regen-cancel" type="button">取消</button>
+          </div>
+        </div>
+      </div>
+    </article>
+  </template>
+
+  <script nonce="__REVIEW_NONCE__">
+    const episodeId = document.querySelector('meta[name="episode"]').content;
+    const csrf = document.querySelector('meta[name="review-csrf"]').content;
+    const base = '/api/' + episodeId;
+    const cards = document.querySelector('#cards');
+    const feedback = document.querySelector('#feedback');
+    const result = document.querySelector('#result');
+    const renderButton = document.querySelector('#render');
+    const refreshButton = document.querySelector('#refresh');
+    const compareGrid = document.querySelector('#compare-grid');
+    const slotBWrap = document.querySelector('#slot-b-wrap');
+    const slotASelect = document.querySelector('#slot-a-select');
+    const slotBSelect = document.querySelector('#slot-b-select');
+    const slotAStage = document.querySelector('#slot-a-stage');
+    const slotBStage = document.querySelector('#slot-b-stage');
+    const slotAMeta = document.querySelector('#slot-a-meta');
+    const slotBMeta = document.querySelector('#slot-b-meta');
+    const lightbox = document.querySelector('#lightbox');
+    const lightboxTitle = document.querySelector('#lightbox-title');
+    const lightboxImg = document.querySelector('#lightbox-img');
+
+    const labels = { pending: '待审', approved: '已通过', rework: '待返工' };
+    const roleLabels = {
+      front: '正面全景', side: '侧面视图', back: '背面视图',
+      face_detail: '面部特写', outfit_detail: '服装细节'
+    };
+    const views = new Map();
+    let state = null;
+    let busy = false;
+    let activeFilter = 'all';
+    let compareItems = [];
+
+    function message(text, error = false) {
+      feedback.textContent = text;
+      feedback.classList.toggle('error', error);
+    }
+
+    function element(tag, text, cssClass) {
+      const node = document.createElement(tag);
+      if (text !== undefined && text !== null && text !== '') node.textContent = text;
+      if (cssClass) node.className = cssClass;
+      return node;
+    }
+
+    async function copyText(text, label) {
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        message('已复制 ' + label + '。');
+      } catch {
+        message('浏览器未授权剪贴板，请手动选中复制。', true);
+      }
+    }
+
+    async function api(path = '', body) {
+      const headers = { 'X-Review-CSRF': csrf };
+      const options = { headers, mode: 'same-origin', cache: 'no-store' };
+      if (body) {
+        headers['Content-Type'] = 'application/json';
+        options.method = 'POST';
+        options.body = JSON.stringify({ ...body, revision: state.revision });
+      }
+      const response = await fetch(base + path, options);
+      const data = await response.json();
+      if (!response.ok) {
+        const error = new Error(data.error || ('请求失败：' + response.status));
+        error.status = response.status;
+        throw error;
+      }
+      return data;
+    }
+
+    function setBusy(value) {
+      busy = value;
+      renderButton.disabled = value || !state;
+      refreshButton.disabled = value;
+      for (const control of cards.querySelectorAll('button, select')) {
+        control.disabled = value;
+      }
+    }
+
+    function still(url, alt = '镜头首帧') {
+      const image = element('img');
+      image.src = url;
+      image.alt = alt;
+      image.loading = 'lazy';
+      return image;
+    }
+
+    function swatchSvg(hex) {
+      const ns = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(ns, 'svg');
+      svg.setAttribute('viewBox', '0 0 16 16');
+      const rect = document.createElementNS(ns, 'rect');
+      rect.setAttribute('x', '1');
+      rect.setAttribute('y', '1');
+      rect.setAttribute('width', '14');
+      rect.setAttribute('height', '14');
+      rect.setAttribute('rx', '4');
+      rect.setAttribute('fill', /^#[0-9a-fA-F]{3,8}$/.test(hex) ? hex : '#888888');
+      rect.setAttribute('stroke', '#ffffff');
+      rect.setAttribute('stroke-opacity', '0.35');
+      svg.append(rect);
+      return svg;
+    }
+
+    function renderDashboard(data) {
+      document.querySelector('#episode').textContent = data.episode_id;
+      const meta = data.meta || {};
+      const titleParts = [meta.title || data.episode_id];
+      if (meta.track) titleParts.push('赛道：' + meta.track);
+      if (meta.style) titleParts.push(meta.style);
+      document.querySelector('#episode-title').textContent = titleParts.join(' · ');
+
+      const total = data.shots.length;
+      const readyVisual = data.shots.filter(s => {
+        const v = s.versions[s.active_version];
+        return Boolean(v && (v.video || v['first-frame']));
+      }).length;
+      const readyVoice = data.shots.filter(s => {
+        const v = s.versions[s.active_version];
+        return Boolean(v && v.voice);
+      }).length;
+      const cost = data.cost_estimate || null;
+
+      const kpis = [
+        { label: '镜头数 / 总时长', value: total + ' 镜 · ' + (data.duration_frames / data.fps).toFixed(2) + 's',
+          sub: data.duration_frames + ' 帧 @ ' + data.fps + ' fps', cls: '' },
+        { label: '已通过', value: String(data.counts.approved), sub: '占比 ' + (total ? Math.round(data.counts.approved * 100 / total) : 0) + '%', cls: 'kpi-good' },
+        { label: '待审 / 待返工', value: data.counts.pending + ' / ' + data.counts.rework,
+          sub: data.counts.rework ? '有镜头待返工重生成' : '暂无返工阻塞', cls: data.counts.rework ? 'kpi-bad' : '' },
+        { label: '画面 / 配音就绪', value: readyVisual + '/' + total + ' · ' + readyVoice + '/' + total,
+          sub: '当前激活版本实测文件', cls: 'kpi-info' }
+      ];
+      if (cost) {
+        const usd = typeof cost.estimated_usd === 'number' ? '$' + cost.estimated_usd.toFixed(3) : '-';
+        const cny = typeof cost.estimated_cny === 'number' ? '¥' + cost.estimated_cny.toFixed(2) : '-';
+        kpis.push({
+          label: 'Dry-Run 续跑成本预估',
+          value: usd + ' (' + cny + ')',
+          sub: '生图已缓存 ' + (cost.cached_image_shots ?? 0) + ' / 待生 ' + (cost.pending_image_shots ?? 0) +
+               ' · 配音待生 ' + (cost.pending_tts_shots ?? 0),
+          cls: 'kpi-accent'
+        });
+        document.querySelector('#runtime-badges').textContent =
+          'API Key：' + (cost.api_key_configured ? '已就绪' : '未配置（可用 Mock）') +
+          ' · 本地代理：' + (cost.proxy_configured ? '已检测到' : '直连') +
+          ' · 模型：' + (cost.image_model || 'gpt-image-1') + ' / ' + (cost.tts_model || 'gpt-4o-mini-tts');
+      } else {
+        document.querySelector('#runtime-badges').textContent = data.warning
+          ? '提示：' + data.warning + ' · 修订号：' + data.revision.slice(0, 10)
+          : '修订号：' + data.revision.slice(0, 10);
+      }
+
+      document.querySelector('#stats').replaceChildren(...kpis.map(item => {
+        const box = element('div', '', 'kpi');
+        box.append(
+          element('div', item.label, 'kpi-label'),
+          element('div', item.value, 'kpi-value ' + item.cls),
+          element('div', item.sub, 'kpi-sub')
+        );
+        return box;
+      }));
+
+      const pct = total ? Math.round((data.counts.approved / total) * 100) : 0;
+      const bar = document.querySelector('#approval-progress');
+      bar.value = pct;
+      document.querySelector('#approval-label').textContent = '审片通过进度：' + data.counts.approved + ' / ' + total + '（' + pct + '%）';
+      document.querySelector('#asset-label').textContent = '画面就绪 ' + readyVisual + '/' + total + ' · 配音就绪 ' + readyVoice + '/' + total;
+
+      const arcsWrap = document.querySelector('#story-arcs');
+      const arcEntries = [
+        ['黄金钩子', meta.golden_hook],
+        ['中段反转', meta.midpoint_reversal],
+        ['强尾钩', meta.cliffhanger]
+      ].filter(([, v]) => Boolean(v));
+      arcsWrap.hidden = arcEntries.length === 0;
+      arcsWrap.replaceChildren(...arcEntries.map(([title, body]) => {
+        const chip = element('div', '', 'arc-chip');
+        chip.append(element('b', title), document.createTextNode(body));
+        return chip;
+      }));
+    }
+
+    function renderCharacters(data) {
+      const container = document.querySelector('#characters');
+      const list = Array.isArray(data.characters) ? data.characters : [];
+      document.querySelector('#char-summary').textContent = list.length
+        ? '共 ' + list.length + ' 位角色 · 每镜提示词均须对齐外观锁词与色卡'
+        : '当前分集未附加角色资产信息';
+      if (!list.length) {
+        container.replaceChildren(element('p', '暂无角色卡数据。', 'quiet'));
+        return;
+      }
+      container.replaceChildren(...list.map(char => {
+        const card = element('article', '', 'char-card');
+        const head = element('div', '', 'char-head');
+        const left = element('div');
+        left.append(element('span', char.name || char.id, 'char-name'), ' ', element('span', char.id, 'ep-pill'));
+        head.append(left);
+        if (char.locked_appearance_en) {
+          const copyBtn = element('button', '复制英文外观锁词', 'mini-btn');
+          copyBtn.type = 'button';
+          copyBtn.addEventListener('click', () => copyText(char.locked_appearance_en, char.name + ' 外观锁词'));
+          head.append(copyBtn);
+        }
+        card.append(head);
+
+        if (char.outfit) card.append(element('p', '固定服装：' + char.outfit, 'quiet'));
+        if (char.appearance_note_zh) card.append(element('p', char.appearance_note_zh, 'line'));
+        if (char.voice_zh) card.append(element('p', '声线说明：' + char.voice_zh, 'quiet'));
+
+        const colors = char.color_reference_hex && typeof char.color_reference_hex === 'object'
+          ? Object.entries(char.color_reference_hex) : [];
+        if (colors.length) {
+          const row = element('div', '', 'swatch-row');
+          for (const [part, hex] of colors) {
+            const pill = element('span', '', 'swatch');
+            pill.append(swatchSvg(String(hex)), document.createTextNode(part + ' ' + hex));
+            row.append(pill);
+          }
+          card.append(row);
+        }
+
+        const tokens = Array.isArray(char.locked_appearance_tokens_en) ? char.locked_appearance_tokens_en : [];
+        if (tokens.length) {
+          const chips = element('div', '', 'chip-list');
+          for (const token of tokens) chips.append(element('span', token, 'chip'));
+          card.append(chips);
+        } else if (char.locked_appearance_en) {
+          card.append(element('div', char.locked_appearance_en, 'prompt-box'));
+        }
+
+        const refs = Array.isArray(char.references) ? char.references : [];
+        if (refs.length) {
+          const strip = element('div', '', 'ref-strip');
+          for (const ref of refs) {
+            const fig = element('figure', '', 'ref-thumb');
+            const img = still(ref.url, (char.name || char.id) + ' ' + ref.role);
+            img.addEventListener('click', () => {
+              lightboxTitle.textContent = (char.name || char.id) + ' · ' + (roleLabels[ref.role] || ref.role) +
+                (ref.width ? ' (' + ref.width + '×' + ref.height + ')' : '');
+              lightboxImg.src = ref.url;
+              lightbox.showModal();
+            });
+            fig.append(img, element('figcaption', roleLabels[ref.role] || ref.role));
+            strip.append(fig);
+          }
+          card.append(strip);
+        } else {
+          card.append(element('p', '提示：在 characters_角色资产库/' + char.id + '/ 登记五视图参考卡后，此处将自动展示缩略图。', 'quiet'));
+        }
+        return card;
+      }));
+    }
+
+    function buildCompareOptions(data) {
+      const items = [];
+      const exportsList = Array.isArray(data.exports) ? data.exports : [];
+      for (const exp of exportsList) {
+        const frames = exp.report && exp.report.decoded_video_frames ? exp.report.decoded_video_frames + ' 帧' : '';
+        const err = exp.report && typeof exp.report.absolute_error_frames === 'number'
+          ? '误差 ' + exp.report.absolute_error_frames.toFixed(4) + ' 帧' : '';
+        items.push({
+          id: 'export:' + exp.run_id,
+          kind: 'video',
+          label: '[成片] ' + exp.run_id + (exp.created_at ? ' · ' + exp.created_at : ''),
+          url: exp.mp4_url,
+          meta: ['成片路径：' + exp.mp4_path, frames, err].filter(Boolean).join(' · ')
+        });
+      }
+      for (const shot of data.shots) {
+        const ver = shot.versions[shot.active_version];
+        if (ver && ver.video) {
+          items.push({
+            id: 'shot-video:' + shot.id + ':' + shot.active_version,
+            kind: 'video',
+            label: '[分镜视频] ' + shot.id + ' (' + shot.active_version + ')',
+            url: ver.video,
+            meta: shot.id + ' · ' + shot.start_frame + '–' + shot.end_frame + ' 帧 · ' + shot.subtitle
+          });
+        } else if (ver && ver['first-frame']) {
+          items.push({
+            id: 'shot-frame:' + shot.id + ':' + shot.active_version,
+            kind: 'image',
+            label: '[分镜首帧] ' + shot.id + ' (' + shot.active_version + ')',
+            url: ver['first-frame'],
+            meta: shot.id + ' · ' + shot.start_frame + '–' + shot.end_frame + ' 帧 · ' + shot.subtitle
+          });
+        }
+      }
+      compareItems = items;
+      const prevA = slotASelect.value;
+      const prevB = slotBSelect.value;
+      const populate = (select, preferred, fallbackIndex) => {
+        select.replaceChildren(...items.map(item => new Option(item.label, item.id)));
+        if (!items.length) {
+          select.append(new Option('暂无可播放成片或分镜', ''));
+          select.value = '';
+          return;
+        }
+        if (preferred && items.some(i => i.id === preferred)) select.value = preferred;
+        else select.value = items[Math.min(fallbackIndex, items.length - 1)].id;
+      };
+      populate(slotASelect, prevA, 0);
+      populate(slotBSelect, prevB, items.length > 1 ? 1 : 0);
+      renderSlot(slotASelect.value, slotAStage, slotAMeta);
+      renderSlot(slotBSelect.value, slotBStage, slotBMeta);
+    }
+
+    function renderSlot(id, stage, metaNode) {
+      const item = compareItems.find(entry => entry.id === id);
+      if (!item) {
+        stage.replaceChildren(element('p', '暂无可播放成片或分镜，请先渲染 MP4。', 'quiet'));
+        metaNode.textContent = '';
+        return;
+      }
+      if (item.kind === 'video') {
+        const video = element('video');
+        video.src = item.url;
+        video.controls = true;
+        video.playsInline = true;
+        video.preload = 'metadata';
+        stage.replaceChildren(video);
+      } else {
+        stage.replaceChildren(still(item.url, item.label));
+      }
+      metaNode.textContent = item.meta;
+    }
+
+    function fillMedia(card, version) {
+      const preview = card.querySelector('.preview');
+      const detail = card.querySelector('.frame-detail');
+      detail.querySelector('img')?.remove();
+      detail.open = false;
+      detail.hidden = !(version.video && version['first-frame']);
+      if (!detail.hidden) detail.append(still(version['first-frame']));
+      if (version.video) {
+        const video = element('video');
+        video.src = version.video;
+        video.preload = 'metadata';
+        video.controls = video.loop = video.playsInline = true;
+        if (version['first-frame']) video.poster = version['first-frame'];
+        video.addEventListener('error', () => {
+          if (version['first-frame']) preview.replaceChildren(still(version['first-frame']));
+          else preview.replaceChildren(element('p', '视频无法播放', 'quiet'));
+        }, { once: true });
+        preview.replaceChildren(video);
+      } else {
+        preview.replaceChildren(version['first-frame'] ? still(version['first-frame'])
+          : element('p', '缺少画面（可点击下方单镜重生成）', 'quiet'));
+      }
+      const listen = card.querySelector('.listen');
+      if (version.voice) {
+        const audio = element('audio');
+        audio.src = version.voice;
+        audio.preload = 'none';
+        audio.controls = true;
+        listen.replaceChildren(audio);
+      } else {
+        listen.replaceChildren(element('p', '待生成配音', 'quiet'));
+      }
+    }
+
+    function applyFilter() {
+      for (const view of views.values()) {
+        const status = view.card.dataset.status;
+        view.card.hidden = activeFilter !== 'all' && status !== activeFilter;
+      }
+    }
+
+    function updateCard(shot, resetNote) {
+      let view = views.get(shot.id);
+      if (!view) {
+        const card = document.querySelector('#shot').content.firstElementChild.cloneNode(true);
+        view = {
+          card, version: null, savedNote: null,
+          select: card.querySelector('.version-select'),
+          note: card.querySelector('.note-input'),
+          regenPanel: card.querySelector('.regen-panel'),
+          regenMode: card.querySelector('.regen-mode'),
+          regenAudio: card.querySelector('.regen-audio'),
+          regenPrompt: card.querySelector('.regen-prompt'),
+          currentShot: shot
+        };
+        views.set(shot.id, view);
+        cards.append(card);
+        card.querySelector('h2').textContent = shot.id;
+        const route = '/shots/' + shot.id;
+        view.select.addEventListener('change', () =>
+          change(route + '/version', { version: view.select.value }, shot.id, '已切换镜头版本。'));
+        card.querySelector('.approve').addEventListener('click', () =>
+          change(route + '/review', { status: 'approved', note: view.note.value }, shot.id, '已通过镜头 ' + shot.id + '。'));
+        card.querySelector('.rework-action').addEventListener('click', () => {
+          if (!view.note.value.trim()) {
+            message('标红返工前请先填写修改意见。', true);
+            view.note.focus();
+            return;
+          }
+          change(route + '/review', { status: 'rework', note: view.note.value }, shot.id, '已标红并保存修改意见。');
+        });
+        card.querySelector('.copy-image-prompt').addEventListener('click', () =>
+          copyText(view.currentShot.image_prompt || '', shot.id + ' 首帧提示词'));
+        card.querySelector('.copy-video-prompt').addEventListener('click', () =>
+          copyText(view.currentShot.video_prompt || '', shot.id + ' 视频提示词'));
+        card.querySelector('.regen-open').addEventListener('click', () => {
+          view.regenPanel.hidden = !view.regenPanel.hidden;
+        });
+        card.querySelector('.regen-cancel').addEventListener('click', () => {
+          view.regenPanel.hidden = true;
+        });
+        card.querySelector('.regen-submit').addEventListener('click', async () => {
+          const mode = view.regenMode.value;
+          const payload = {
+            mode,
+            note: view.note.value.trim(),
+            image_prompt: view.regenPrompt.value.trim(),
+            regenerate_audio: view.regenAudio.checked
+          };
+          const ok = await change(route + '/regenerate', payload, shot.id,
+            '镜头 ' + shot.id + ' 已单镜重生成并切换至新版本（未重花其余镜头额度）。');
+          if (ok) {
+            view.regenPrompt.value = '';
+            view.regenPanel.hidden = true;
+          }
+        });
+      }
+      view.currentShot = shot;
+      const { card, select, note } = view;
+      const version = shot.versions[shot.active_version];
+      const badge = card.querySelector('.status-badge');
+      badge.textContent = labels[version.review_status] || version.review_status;
+      badge.className = 'badge status-badge ' + version.review_status;
+      card.dataset.status = version.review_status;
+
+      const ckpt = shot.checkpoint;
+      const ckptBadge = card.querySelector('.ckpt-badge');
+      if (ckpt && ckpt.status) {
+        ckptBadge.hidden = false;
+        if (ckpt.fallback || ckpt.image_fallback || ckpt.audio_fallback) {
+          const fallbackLabel = ckpt.image_fallback && ckpt.audio_fallback ? '缺图与配音兜底'
+            : (ckpt.audio_fallback && !ckpt.image_fallback ? '配音兜底' : '缺图兜底');
+          ckptBadge.textContent = fallbackLabel;
+          ckptBadge.className = 'badge ckpt-badge fallback';
+        } else if (ckpt.status === 'completed') {
+          ckptBadge.textContent = '断点已缓存 (' + (ckpt.mode || 'mock') + ')';
+          ckptBadge.className = 'badge ckpt-badge cached';
+        } else {
+          ckptBadge.textContent = '状态：' + ckpt.status;
+          ckptBadge.className = 'badge ckpt-badge';
+        }
+      } else {
+        ckptBadge.hidden = true;
+      }
+
+      const durSec = ((shot.end_frame - shot.start_frame) / state.fps).toFixed(2);
+      card.querySelector('.timing').textContent =
+        shot.start_frame + '–' + shot.end_frame + ' 帧 · ' + durSec + ' 秒';
+
+      const sizeTag = card.querySelector('.shot-size-tag');
+      sizeTag.hidden = !shot.shot_size;
+      sizeTag.textContent = shot.shot_size || '';
+      const camTag = card.querySelector('.camera-tag');
+      camTag.hidden = !shot.camera_move;
+      camTag.textContent = shot.camera_move || '';
+
+      select.replaceChildren(...Object.keys(shot.versions).map(name => new Option(name, name)));
+      select.value = shot.active_version;
+
+      const subtitleText = shot.is_silent ? '（静默镜 · 无对白字幕）' : shot.subtitle;
+      card.querySelector('.subtitle').textContent = subtitleText;
+      const dialogue = card.querySelector('.dialogue');
+      dialogue.hidden = shot.is_silent || shot.spoken_text === shot.subtitle;
+      dialogue.textContent = '配音台词：' + shot.spoken_text;
+
+      const sceneNode = card.querySelector('.scene-text');
+      sceneNode.hidden = !shot.scene;
+      sceneNode.textContent = '场景：' + (shot.scene || '') + (shot.lighting ? ' · 光影：' + shot.lighting : '');
+      const visualNode = card.querySelector('.visual-text');
+      visualNode.hidden = !shot.visual;
+      visualNode.textContent = '画面调度：' + (shot.visual || '');
+      const contNode = card.querySelector('.continuity-text');
+      contNode.hidden = !shot.continuity;
+      contNode.textContent = '连贯性：' + (shot.continuity || '');
+
+      const drawer = card.querySelector('.prompt-drawer');
+      const imgWrap = card.querySelector('.image-prompt-wrap');
+      const vidWrap = card.querySelector('.video-prompt-wrap');
+      imgWrap.hidden = !shot.image_prompt;
+      vidWrap.hidden = !shot.video_prompt;
+      drawer.hidden = imgWrap.hidden && vidWrap.hidden;
+      if (!imgWrap.hidden) card.querySelector('.image-prompt-text').textContent = shot.image_prompt;
+      if (!vidWrap.hidden) card.querySelector('.video-prompt-text').textContent = shot.video_prompt;
+
+      const media = JSON.stringify([shot.active_version, version.video, version['first-frame'], version.voice]);
+      if (view.version !== media) fillMedia(card, version);
+      if (view.version !== media || resetNote || note.value === view.savedNote) note.value = version.review_note;
+      view.version = media;
+      view.savedNote = version.review_note;
+    }
+
+    function show(data, resetShot) {
+      state = data;
+      renderDashboard(data);
+      renderCharacters(data);
+      const present = new Set(data.shots.map(shot => shot.id));
+      for (const [id, view] of views) {
+        if (!present.has(id)) {
+          view.card.remove();
+          views.delete(id);
+        }
+      }
+      for (const shot of data.shots) updateCard(shot, resetShot === shot.id);
+      applyFilter();
+      buildCompareOptions(data);
+      setBusy(busy);
+    }
+
+    async function change(path, body, id, notice) {
+      if (busy) return false;
+      setBusy(true);
+      try {
+        show(await api(path, body), id);
+        message(notice);
+        return true;
+      } catch (error) {
+        if (error.status === 409) {
+          try { show(await api()); } catch { /* keep previous cards */ }
+        }
+        const shot = state && state.shots.find(entry => entry.id === id);
+        if (shot && views.has(id)) views.get(id).select.value = shot.active_version;
+        message(error.message, true);
+        return false;
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    renderButton.addEventListener('click', async () => {
+      if (busy) return;
+      setBusy(true);
+      result.hidden = true;
+      message('正在按当前激活版本渲染 MP4 与剪映草稿并做 ffprobe 帧级核验…');
+      try {
+        const output = await api('/render', {});
+        const frames = output.report.absolute_error_frames.toFixed(6);
+        result.replaceChildren(
+          element('strong', '渲染完成 · 共 ' + output.report.decoded_video_frames + ' 帧 · MP4 与草稿相差 ' + frames + ' 帧'),
+          element('p', 'MP4：' + output.mp4),
+          element('p', '剪映草稿：' + output.draft)
+        );
+        result.hidden = false;
+        const fresh = await api();
+        if (output.run_id) slotASelect.value = 'export:' + output.run_id;
+        show(fresh);
+        if (output.run_id) {
+          slotASelect.value = 'export:' + output.run_id;
+          renderSlot(slotASelect.value, slotAStage, slotAMeta);
+        }
+        message('成片已刷新到上方「成片播放与 A/B 审片对比」面板。');
+      } catch (error) {
+        if (error.status === 409) {
+          try { show(await api()); } catch { /* keep previous state */ }
+        }
+        message(error.message, true);
+      } finally {
+        setBusy(false);
+      }
+    });
+
+    refreshButton.addEventListener('click', async () => {
+      if (busy) return;
+      setBusy(true);
+      try {
+        show(await api());
+        message('已刷新最新分集、断点与成片列表。');
+      } catch (error) {
+        message(error.message, true);
+      } finally {
+        setBusy(false);
+      }
+    });
+
+    // Navigation view switcher
+    const sections = {
+      dashboard: document.querySelector('#dashboard-section'),
+      characters: document.querySelector('#characters-section'),
+      compare: document.querySelector('#compare-section'),
+      shots: document.querySelector('#shots-section')
+    };
+    document.querySelector('.nav-tabs').addEventListener('click', event => {
+      const btn = event.target.closest('.nav-tab');
+      if (!btn) return;
+      const view = btn.dataset.view;
+      for (const tab of document.querySelectorAll('.nav-tab')) {
+        tab.classList.toggle('active', tab === btn);
+      }
+      sections.dashboard.hidden = false;
+      sections.characters.hidden = view !== 'all' && view !== 'characters';
+      sections.compare.hidden = view !== 'all' && view !== 'compare';
+      sections.shots.hidden = view !== 'all' && view !== 'shots';
+    });
+
+    // Shot status filter
+    document.querySelector('#filter-pills').addEventListener('click', event => {
+      const btn = event.target.closest('.filter-pill');
+      if (!btn) return;
+      activeFilter = btn.dataset.filter;
+      for (const pill of document.querySelectorAll('.filter-pill')) {
+        pill.classList.toggle('active', pill === btn);
+      }
+      applyFilter();
+    });
+
+    // Comparison theater controls
+    slotASelect.addEventListener('change', () => renderSlot(slotASelect.value, slotAStage, slotAMeta));
+    slotBSelect.addEventListener('change', () => renderSlot(slotBSelect.value, slotBStage, slotBMeta));
+    document.querySelector('#toggle-layout').addEventListener('click', () => {
+      const single = compareGrid.classList.toggle('single');
+      slotBWrap.hidden = single;
+    });
+    function slotVideos() {
+      return [slotAStage.querySelector('video'), slotBStage.querySelector('video')].filter(Boolean);
+    }
+    document.querySelector('#sync-play').addEventListener('click', () => {
+      for (const v of slotVideos()) v.play().catch(() => {});
+    });
+    document.querySelector('#sync-pause').addEventListener('click', () => {
+      for (const v of slotVideos()) v.pause();
+    });
+    document.querySelector('#sync-reset').addEventListener('click', () => {
+      for (const v of slotVideos()) { v.pause(); v.currentTime = 0; }
+    });
+    document.querySelector('#lightbox-close').addEventListener('click', () => lightbox.close());
+
+    api().then(data => {
+      show(data);
+      message('');
+    }).catch(error => message(error.message, true));
+  </script>
+</body>
+</html>
